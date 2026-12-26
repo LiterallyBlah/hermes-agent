@@ -124,30 +124,6 @@ def _catalog_home(tmp_path, monkeypatch):
     return home
 
 
-def test_expired_refreshable_singleton_does_not_borrow_another_accounts_catalog(tmp_path, monkeypatch):
-    """Runtime refreshes and selects a refreshable singleton, so discovery must not advertise
-    another pool account's gated models in its place."""
-    from hermes_cli import codex_models
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
-    from hermes_cli.codex_models import codex_catalog_credential_identity
-    from hermes_cli.models import _codex_catalog
-
-    home = _catalog_home(tmp_path, monkeypatch)
-    expired, live = _jwt(-60), _jwt(86400)
-    _write_auth(home, providers=_singleton(expired), pool=[
-        _entry(expired),
-        {**_entry(live), "id": "e1", "base_url": "https://gw.example/v1"},
-    ])
-    monkeypatch.setattr(codex_models, "_fetch_models_from_api",
-                        lambda token, **_kw: ["gpt-6.2-sol"] if token == live else [])
-
-    token, _route = resolve_codex_catalog_credentials()
-
-    assert token == expired
-    assert codex_catalog_credential_identity().startswith("expired\n")
-    assert "gpt-6.2-sol" not in _codex_catalog("openai-codex", True)
-
-
 def test_expired_unrefreshable_singleton_falls_through_to_live_pool_row(tmp_path, monkeypatch):
     """When the singleton has no refresh token (or its grant was terminally rejected), runtime
     uses the pool — so discovery falls through to an unexpired pool account."""

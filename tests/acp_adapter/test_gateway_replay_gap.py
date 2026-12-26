@@ -42,7 +42,11 @@ async def rig():
         agent = GatewayACPAgent()
         agent._snapshots.update(s={"replay_epoch": "e", "last_sequence": 0}, t={"replay_epoch": "e", "last_sequence": 0})
         agent._gateway, agent._conn, agent.asked = AsyncMock(events=asyncio.Queue()), AsyncMock(), []
-        agent._gateway.rpc.side_effect = answer
+        async def with_busy_config(method, **params):
+            if method == 'config.get' and params.get('key') == 'busy':
+                return {'key': 'busy', 'value': 'queue'}
+            return await answer(method, **params)
+        agent._gateway.rpc.side_effect = with_busy_config
         agent._event_task = asyncio.create_task(agent._events())
         agents.append(agent)
         return agent

@@ -38,6 +38,7 @@ async def test_repeated_prompt_after_slash_command_is_new_work(tmp_path, monkeyp
     runner = SimpleNamespace(_session_db=store.persistence, session_store=store, _draining=False, adapters={},
                              _handle_message=answer, _adapter_for_source=lambda source: None,
                              _cached_agent_for=lambda route: None,
+                             _effective_busy_input_mode=lambda source: 'queue',
                              _resolve_session_agent_runtime=lambda **kwargs: ('frozen', {}))
     authority = await initialize_session_authority(runner, profile_id='p', instance_id='owner')
     wire = SlashWire(asyncio.get_running_loop())

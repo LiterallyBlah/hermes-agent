@@ -1246,18 +1246,6 @@ def _pool_codex_credential(exclude_access_tokens: Collection[str] = ()) -> tuple
         logger.debug("Codex pool fallback lookup failed", exc_info=True)
     return "", ""
 
-def _codex_singleton_is_refreshable() -> bool:
-    """True when the stored singleton has a refresh grant runtime has not terminally rejected."""
-    from hermes_cli.auth import _load_auth_store, _load_provider_state, _nonempty_str
-    try:
-        raw = (_load_provider_state(_load_auth_store(), "openai-codex") or {}).get("tokens")
-    except (OSError, ValueError, AuthError):
-        return False
-    if not isinstance(raw, dict) or not _nonempty_str(raw.get("refresh_token")):
-        return False
-    return _refresh_grant_fingerprint(raw.get("refresh_token")) not in _TERMINALLY_REJECTED_CODEX_GRANTS
-
-
 def _pool_row_is_refreshable(entry: dict[str, Any]) -> bool:
     from hermes_cli.auth import _nonempty_str
     rt = entry.get("refresh_token")
@@ -1268,9 +1256,9 @@ def resolve_codex_catalog_credentials() -> tuple[str, str]:
 
     A usage-limit cooldown gates inference, not listing: the Codex ``/models`` endpoint still
     answers for an exhausted account, so the picker must not fall back to a stale or hardcoded
-    catalog for the days a weekly limit can last. Never borrow another account's catalog when the
-    runtime path will refresh and select an expired primary instead, and never pick dead or
-    auth-failed exhausted rows ahead of valid quota-cooled ones. Every row is routed to its own
+    catalog for the days a weekly limit can last. An expired stored login lists with a live pooled
+    account instead (BlahSec: the pool serves turns); an expired pool row that can still refresh keeps
+    its own catalog. Never pick dead or auth-failed exhausted rows ahead of valid quota-cooled ones. Every row is routed to its own
     host (#121486). Never refreshes or writes.
     """
     from hermes_cli import auth  # call-time lookup: the facade name callers and tests patch
@@ -1283,10 +1271,6 @@ def resolve_codex_catalog_credentials() -> tuple[str, str]:
         primary = str(creds.get("api_key") or ""), str(creds.get("base_url") or "")
         primary_source = str(creds.get("source") or "")
         if primary[0] and not _codex_access_token_is_expiring(primary[0], 0):
-            return primary
-        # Runtime refreshes and selects a refreshable singleton, so never list another account's
-        # gated models in its place.
-        if primary[0] and primary_source == "hermes-auth-store" and _codex_singleton_is_refreshable():
             return primary
     except AuthError as exc:
         # A missing singleton is not fatal to discovery: its credential pool may still list.

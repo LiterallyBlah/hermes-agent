@@ -916,6 +916,8 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
             client = await self._client()
             link, resumes = self._link, self._resumes.get(session_id, 0)
             receipt = await client.rpc("prompt.submit", session_id=session_id, input_id=input_id, **submit)
+            from acp_adapter.gateway_busy import steer_busy_prompt
+            receipt = await steer_busy_prompt(self, client, session_id, input_id, receipt, *staged)
         except BaseException as exc:
             from hermes_cli.gateway_client import GatewayRPCError
             if not isinstance(exc, GatewayRPCError) and input_id not in self._cancelled_inputs:

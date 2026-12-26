@@ -17,7 +17,7 @@ from unittest.mock import patch
 import pytest
 
 from tools import code_kernel
-from tools.approval_context import reset_current_session_key, set_current_session_key
+from approval.context import reset_current_session_key, set_current_session_key
 from tools.code_execution_tool import execute_code
 from tools.code_kernel import _KERNELS, run_scope, shutdown_all_kernels
 

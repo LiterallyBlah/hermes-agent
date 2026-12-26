@@ -50,7 +50,8 @@ async def test_retry_after_lost_submit_ack_is_one_admission(tmp_path, monkeypatc
         return 'ACK_' + event.text
 
     runner = SimpleNamespace(_session_db=store.persistence, session_store=store, _draining=False,
-                             _handle_message=answer, _adapter_for_source=lambda source: None)
+                             _handle_message=answer, _adapter_for_source=lambda source: None,
+                             _effective_busy_input_mode=lambda source: 'queue')
     seed_session(store.persistence, 's', 'telegram')
     authority = await initialize_session_authority(runner, profile_id='p', instance_id='owner')
     authority.sessions['s'] = LiveSession(SessionSource(platform=Platform.TELEGRAM, chat_id='retry'), 's')
@@ -104,7 +105,8 @@ async def test_repeated_prompt_after_other_work_is_new_work(tmp_path, monkeypatc
         return 'ACK_' + event.text
 
     runner = SimpleNamespace(_session_db=store.persistence, session_store=store, _draining=False,
-                             _handle_message=answer, _adapter_for_source=lambda source: None)
+                             _handle_message=answer, _adapter_for_source=lambda source: None,
+                             _effective_busy_input_mode=lambda source: 'queue')
     seed_session(store.persistence, 's', 'telegram')
     authority = await initialize_session_authority(runner, profile_id='p', instance_id='owner')
     authority.sessions['s'] = LiveSession(SessionSource(platform=Platform.TELEGRAM, chat_id='repeat'), 's')

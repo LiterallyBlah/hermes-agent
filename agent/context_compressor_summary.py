@@ -63,6 +63,24 @@ class SummaryDispatchMixin:
             self._summary_model_fallen_back = False
             logger.info("Compression: main-route summary hit an auth/quota error; auxiliary.compression applies again")
 
+    def _retry_summary_on_main(
+        self, error: Exception, reason: str, failed_model: str, turns: list[dict[str, Any]],
+        focus_topic: Optional[str], memory_context: str,
+    ) -> Optional[str]:
+        """Try the main route once; a failed retry must not poison future auxiliary attempts."""
+        summary_model = self.summary_model
+        self._fallback_to_main_for_compression(error, reason, failed_model=failed_model)
+        try:
+            return self._generate_summary(turns, focus_topic=focus_topic, memory_context=memory_context)
+        finally:
+            from agent.conversation_compression import _caller_attempt_is_current
+
+            # Success already clears the fallback flag. A stale worker must not overwrite
+            # the replacement attempt's route, even while unwinding cancellation.
+            if _caller_attempt_is_current(self) and self._summary_model_fallen_back:
+                self.summary_model = summary_model
+                self._summary_model_fallen_back = False
+
     def _apply_summary_route(self, call_kwargs: dict, pinned: Optional[dict[str, Any]] = None) -> None:
         """Pin the summary route onto ``call_kwargs`` for both compression entry points.
 

@@ -1,0 +1,72 @@
+name: Downstream tests
+
+# This fork has no Blacksmith runners, so the vendor's workflows cannot run here.
+# This one runs the vendor's own suite and lint checks on GitHub's standard runners,
+# which are free for a public repository. Do not move it to larger (paid) runners.
+on:
+  push:
+    branches: ['update/**']
+  pull_request:
+    branches: [blahsec-integration]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downstream-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The vendor release this fork currently sits on. Move it with each update.
+  VENDOR_BASE: 4f19896848cf7d09d934ec99c12f1c2e6c7de6ec
+
+jobs:
+  test:
+    # An update branch is tested by its push; a pull request from it would only repeat that.
+    if: github.event_name == 'push' || !startsWith(github.head_ref, 'update/')
+    name: Tests (${{ matrix.slice }}/16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ripgrep
+        run: command -v rg || { sudo apt-get update -q && sudo apt-get install -yq ripgrep; }
+      - uses: ./.github/actions/setup-pm
+        with:
+          packages: pnpm
+          extras: '["all", "anthropic", "bedrock", "mistral", "fal", "modal", "daytona", "vercel", "parallel-web", "keychain"]'
+          test-environment: 'true'
+          prune-python-cache: true
+      - name: Run tests
+        run: just test-all
+        env:
+          HERMES_TEST_SLICE: ${{ matrix.slice }}/16
+          HERMES_TEST_FORKSERVER: "1"
+          HERMES_TEST_POOLED: "1"
+          HERMES_TEST_WORKERS: 6
+          HERMES_TEST_FILE_TIMEOUT: 600
+          OPENROUTER_API_KEY: ""
+          OPENAI_API_KEY: ""
+          NOUS_API_KEY: ""
+
+  check:
+    if: github.event_name == 'push' || !startsWith(github.head_ref, 'update/')
+    name: scripts/check against the vendor release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-pm
+        with:
+          test-environment: 'true'
+      - name: Check what this fork changes
+        run: python scripts/check --changed --base "$VENDOR_BASE"

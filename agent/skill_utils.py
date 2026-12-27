@@ -284,6 +284,29 @@ def get_skills_index_preamble_mode() -> str:
     return SKILLS_INDEX_PREAMBLE_ON_DEMAND if mode == SKILLS_INDEX_PREAMBLE_ON_DEMAND else SKILLS_INDEX_PREAMBLE_DEFAULT
 
 
+# For profiles whose own instructions already cover routine work: the default "MUST load / err on the
+# side of loading" wording forces a skill_view per wake that only re-reads what is in context.
+_ON_DEMAND_SKILLS_GUIDANCE = (
+    "## Skills\n"
+    "The skills below are available. Load a skill with skill_view(name) only when the instructions already "
+    "in your context do not cover the action you are about to take. Load each skill at most once per run; "
+    "never reload a skill you already loaded in this run — use the copy in context. If no skill is needed "
+    "for the action, proceed without loading one.\n"
+    "If a skill has issues, fix it with skill_manage(action='patch').\n"
+    "\n"
+)
+
+
+def on_demand_skills_index(index_lines: list[str], hidden_note: str) -> str:
+    """The ## Skills block in the ``on_demand`` wording, or "" when the profile keeps the default."""
+    if get_skills_index_preamble_mode() != SKILLS_INDEX_PREAMBLE_ON_DEMAND:
+        return ""
+    return (
+        _ON_DEMAND_SKILLS_GUIDANCE
+        + "<available_skills>\n" + "\n".join(index_lines) + "\n</available_skills>" + hidden_note
+    )
+
+
 def _expand_path(entry: str) -> Path:
     """Expand ``~`` and ``${VAR}`` in a config path entry."""
     return Path(os.path.expanduser(os.path.expandvars(entry)))

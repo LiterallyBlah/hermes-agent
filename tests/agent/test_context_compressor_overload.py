@@ -178,7 +178,8 @@ class TestServerErrorSummaryAbort:
     def test_http_500_flag_clears_when_fresh_attempt_hits_502_timeout(self, fake_llm):
         c, msgs = self._compressor(fake_llm), self._msgs()
         err500 = Error(500, "Internal Server Error")
-        fake_llm.push_aux(err500, err500, Error(502, "Bad gateway"))
+        # Downstream: a failed main retry restores the auxiliary route, so the fresh attempt tries both.
+        fake_llm.push_aux(err500, err500, Error(502, "Bad gateway"), Error(502, "Bad gateway"))
 
         assert c.compress(msgs, current_tokens=999999, force=True) == msgs
         assert c._last_summary_server_failure is True and c._last_compress_aborted is True

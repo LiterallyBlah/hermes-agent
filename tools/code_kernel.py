@@ -713,7 +713,7 @@ _LIVE_RUNS_LOCK = threading.Lock()  # taken before either registry's lock, never
 
 
 def _run_scoped_lifetime() -> bool:
-    from tools.code_execution_tool import _load_config
+    from tools.code_execution_tool import _load_config  # health: allow PLC0415 -- code_execution_tool imports this module
     return str(_load_config().get("kernel_lifetime", "run") or "run").strip().lower() != "session"
 
 
@@ -739,7 +739,7 @@ def _end_run_scope(scope: _RunScope) -> None:
         scope.closed = True
         if not scope.owners:  # the run never used execute_code
             return
-    from tools import code_kernel_remote
+    from tools import code_kernel_remote  # health: allow PLC0415 -- code_kernel_remote imports this module
     with _LIVE_RUNS_LOCK:
         finished = []
         for owner in scope.owners:

@@ -30,7 +30,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from tools.code_execution_rpc import RpcLog, _execute_checked, _private_dirs_cmd, _remote_write, tool_errors_since
-from tools.code_kernel import RUNNER_CELL_SOURCE, KernelRegistry, lost_state_note, stale_modules_warning
+from tools.code_kernel import (
+    RUNNER_CELL_SOURCE, KernelRegistry, _resolve_owner, lost_state_note, note_run_kernel_owner, stale_modules_warning,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -382,7 +384,6 @@ def execute_in_remote_kernel(
     """Run one cell in the owner's remote kernel. Returns the raw cell result dict (caller
     post-processes output), or ``None`` when no kernel could be spawned (caller falls open to
     per-call). ``state_lost``/``state_reset``/``reused`` ride in the ``kernel`` sub-dict."""
-    from tools.code_kernel import _resolve_owner, note_run_kernel_owner
     owner = _resolve_owner(task_env_id)
     note_run_kernel_owner(owner)
     kernel, reused, state_reset, lost_why = _acquire_remote_kernel(

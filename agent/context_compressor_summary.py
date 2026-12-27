@@ -36,6 +36,10 @@ def accepts_keyword_argument(callable_obj: Any, name: str, *, explicit: bool = F
 
 
 class SummaryDispatchMixin:
+    # Provided by ContextCompressor.
+    _fallback_to_main_for_compression: Callable[..., None]
+    _generate_summary: Callable[..., Optional[str]]
+
     def adopt_main_credential(self, agent: Any) -> None:
         """Point the compressor's main-route key at the key ``agent`` sends right now (#138469).
 

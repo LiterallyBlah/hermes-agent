@@ -97,6 +97,8 @@ class PostAckWire:
             self.frames.put_nowait({'id': req['id'], 'result': {
                 'stored_session_id': 's', 'replay_epoch': 'e', 'last_sequence': 1, 'pending': [], 'prompts': []}})
             self.frames.put_nowait(event('message.delta', sid='t', admission='other'))
+        elif req['method'] == 'config.get':  # downstream: the busy preference read after the ack
+            self.frames.put_nowait({'id': req['id'], 'result': {'key': 'busy', 'value': 'queue'}})
         elif req['method'] == 'prompt.receipt':
             self.receipts.append(req['params']['admission_id'])
             self.frames.put_nowait({'id': req['id'], 'result': {

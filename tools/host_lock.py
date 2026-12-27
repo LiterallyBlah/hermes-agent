@@ -78,7 +78,7 @@ def _pid_alive(pid: Any) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return False
     try:
-        import psutil
+        import psutil  # health: allow PLC0415 -- a foreign interpreter may run this file without Hermes's deps
     except ImportError:  # a foreign interpreter (project venv) without Hermes's deps
         try:
             os.kill(pid, 0)  # windows-footgun: ok -- POSIX-only module (fcntl.flock)
@@ -373,6 +373,7 @@ def _run_child(lock: HostLock, cmd: list[str]) -> int:
     """Run *cmd* holding *lock*; the child inherits the locked fd, so the mutex outlives this
     wrapper if the wrapper dies first. Released here as soon as the child exits."""
     assert lock._fd is not None
+    # The wrapped command keeps the caller's stdin, as under flock(1).  noqa: subprocess-stdin
     child = subprocess.Popen(cmd, pass_fds=(lock._fd,))
     lock.set_holder_detail(child_pid=child.pid, command=cmd[0])
 

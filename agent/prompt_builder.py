@@ -26,9 +26,8 @@ from agent.model_metadata import CHARS_PER_TOKEN
 from agent.runtime_cwd import resolve_agent_cwd
 from agent.skill_utils import (
     can_read_skills,
-    SKILL_PROMPT_DESC_LIMIT, SKILLS_INDEX_PREAMBLE_DEFAULT, SKILLS_INDEX_PREAMBLE_ON_DEMAND, TIER_LOCAL, clip_skill_description, extract_skill_conditions, extract_skill_description,
-    frontmatter_list, frontmatter_str_list, get_disabled_skill_names, get_skill_desc_limit, get_skill_search_roots,
-    get_skills_index_preamble_mode,
+    SKILL_PROMPT_DESC_LIMIT, TIER_LOCAL, clip_skill_description, extract_skill_conditions, extract_skill_description,
+    frontmatter_list, frontmatter_str_list, get_skills_index_preamble_mode, on_demand_skills_index, get_disabled_skill_names, get_skill_desc_limit, get_skill_search_roots,
     iter_skill_index_files, parse_frontmatter, read_skill_text, scan_matches_manifest, skill_matches_apps, skill_matches_environment,
     skill_matches_platform, skill_matches_platform_list,
 )
@@ -1447,19 +1446,6 @@ def _label_visible_entries(visible_entries: list[dict], skills_by_category: dict
         skills_by_category.setdefault(category, []).append((entry["load_name"], desc))
 
 
-# skills.index_preamble: on_demand — for profiles whose own instructions already cover routine work, the
-# default "MUST load / err on the side of loading" wording forces a skill_view per wake that only re-reads
-# what is in context. Default (mandatory) output stays byte-identical.
-_ON_DEMAND_SKILLS_GUIDANCE = (
-    "## Skills\n"
-    "The skills below are available. Load a skill with skill_view(name) only when the instructions already "
-    "in your context do not cover the action you are about to take. Load each skill at most once per run; "
-    "never reload a skill you already loaded in this run — use the copy in context. If no skill is needed "
-    "for the action, proceed without loading one.\n"
-    "If a skill has issues, fix it with skill_manage(action='patch').\n"
-    "\n"
-)
-
 # Everything str.splitlines() ends a line on. An index row is one physical line (the turn-delta
 # parser reads rows by line), so a description's line breaks render as spaces; tabs/NBSP stay.
 _ROW_BREAK_RE = re.compile("[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]+")
@@ -1468,7 +1454,6 @@ _ROW_BREAK_RE = re.compile("[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]+")
 def _render_skills_index(
     skills_by_category: dict[str, list[tuple[str, str]]],
     compact_categories: frozenset[str] | None, available_tools: set[str] | None, unloadable: list[str] = (),
-    preamble_mode: str = SKILLS_INDEX_PREAMBLE_DEFAULT,
 ) -> str:
     """Render the ## Skills block; "" when there is nothing to list. *unloadable* names (different skills
     sharing a name AND relative path within one tier — one root or several) get a rename note instead of a row skill_view would refuse."""
@@ -1510,13 +1495,7 @@ def _render_skills_index(
             + "\n<available_skills>\n" + "\n".join(index_lines) + "\n</available_skills>"
             + hidden_note
         )
-    if preamble_mode == SKILLS_INDEX_PREAMBLE_ON_DEMAND:
-        return (
-            _ON_DEMAND_SKILLS_GUIDANCE
-            + "<available_skills>\n" + "\n".join(index_lines) + "\n</available_skills>"
-            + hidden_note
-        )
-    return (
+    return on_demand_skills_index(index_lines, hidden_note) or (
         "## Skills\n"
         "Before replying, scan the skills below. If a skill matches or is even partially relevant to your "
         "task, you MUST load it with skill_view(name) and follow its instructions. Err on the side of "
@@ -1554,7 +1533,6 @@ def _build_skills_system_prompt_inner(
     # Plugin-registered skills (ctx.register_skill) are registry state, not files under any scanned
     # root — the snapshot manifest can't see them change, so they participate in the cache key.
     plugin_rows = _plugin_skill_prompt_rows(disabled, available_tools, available_toolsets, _platform_hint or None)
-    preamble_mode = get_skills_index_preamble_mode()
     # Managed gateway guides follow the cached token's flags claim, which a refresh changes, so they key the LRU too.
     from tools.gateway_skills import cached_gateway_skill_rows
     gateway_rows = cached_gateway_skill_rows(disabled) if include_gateway_guides else []
@@ -1574,7 +1552,7 @@ def _build_skills_system_prompt_inner(
         tuple(sorted(str(ts) for ts in (available_toolsets or set()))),
         _platform_hint, tuple(sorted(disabled)), tuple(sorted(notices.items())), list_version(skills_dir.parent),
         tuple(sorted(compact_categories or ())),
-        _oneshot_prompt_variant(), tuple(plugin_rows), tuple(gateway_rows), get_skill_desc_limit(), preamble_mode,
+        _oneshot_prompt_variant(), tuple(plugin_rows), tuple(gateway_rows), get_skill_desc_limit(), get_skills_index_preamble_mode(),
     )
     # App presence and runtime environments are not in the key. An index with an app-gated row (any tier) is
     # re-derived on every build; one with environment-gated rows is reused only while every tag it saw keeps
@@ -1676,7 +1654,7 @@ def _build_skills_system_prompt_inner(
             logger.debug("Could not write skills prompt snapshot: %s", e)
 
     unloadable = sorted({e["name"] for e in visible_entries if not e["load_name"]})
-    result = _render_skills_index(skills_by_category, compact_categories, available_tools, unloadable, preamble_mode)
+    result = _render_skills_index(skills_by_category, compact_categories, available_tools, unloadable)
     app_gated = any(entry.get("requires_apps") for entry, _ in rows)
     if not consistent:
         logger.debug("Skills changed while the index was built; not caching it")

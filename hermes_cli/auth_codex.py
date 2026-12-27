@@ -1257,7 +1257,7 @@ def resolve_codex_catalog_credentials() -> tuple[str, str]:
     A usage-limit cooldown gates inference, not listing: the Codex ``/models`` endpoint still
     answers for an exhausted account, so the picker must not fall back to a stale or hardcoded
     catalog for the days a weekly limit can last. An expired stored login lists with a live pooled
-    account instead (BlahSec: the pool serves turns); an expired pool row that can still refresh keeps
+    account instead (downstream: the pool serves turns); an expired pool row that can still refresh keeps
     its own catalog. Never pick dead or auth-failed exhausted rows ahead of valid quota-cooled ones. Every row is routed to its own
     host (#121486). Never refreshes or writes.
     """

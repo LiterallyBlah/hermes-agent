@@ -89,6 +89,8 @@ class PostAckWire:
 
     async def send(self, raw):
         req = json.loads(raw)
+        if req['method'] == 'config.get':  # downstream: the busy preference read after the ack
+            return self.frames.put_nowait({'id': req['id'], 'result': {'key': 'busy', 'value': 'queue'}})
         if req['method'] == 'prompt.submit':
             self.submit_id = req['id']
             self.frames.put_nowait(event('session.replay_gap', admission='other'))
